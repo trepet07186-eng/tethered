@@ -7,21 +7,22 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Tethered — Личная и семейная связь [AES-256]</title>
+<title>Tethered — Семейная связь [AES-256]</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; background: #0b1120; color: #f8fafc; overflow: hidden; }
-  .login-screen { position: fixed; inset: 0; background: radial-gradient(circle at top, #1e3a8a, #0b1120); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 100; overflow-y: auto; }
-  .login-card { background: #1e293b; border: 2px solid #38bdf8; border-radius: 22px; padding: 20px 22px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
-  .login-card input { width: 100%; margin-bottom: 10px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 12px; padding: 11px 12px; font-size: 15px; }
-  .btn-main { width: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff; border: none; border-radius: 12px; padding: 12px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .login-screen { position: fixed; inset: 0; background: radial-gradient(circle at top, #1e3a8a, #0b1120); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 100; }
+  .login-card { background: #1e293b; border: 2px solid #38bdf8; border-radius: 22px; padding: 22px; max-width: 400px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .login-card input { width: 100%; margin-bottom: 12px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 12px; padding: 12px; font-size: 16px; }
+  .btn-main { width: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff; border: none; border-radius: 12px; padding: 13px; font-size: 17px; font-weight: 800; cursor: pointer; }
   .app { display: flex; height: 100vh; max-width: 1280px; margin: 0 auto; }
-  .sidebar { width: 300px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; }
+  .sidebar { width: 290px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; }
   .side-top { padding: 12px 14px; background: #0f172a; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
   .chat-list { flex: 1; overflow-y: auto; }
-  .chat-item { padding: 12px 14px; border-bottom: 1px solid #334155; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: 0.15s; }
-  .chat-item:hover, .chat-item.active { background: #2563eb; }
-  .badge-cnt { background: #22c55e; color: #052e16; font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 12px; min-width: 22px; text-align: center; box-shadow: 0 0 8px rgba(34,197,94,0.6); }
+  .chat-item { padding: 13px 14px; border-bottom: 1px solid #334155; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: 0.15s; user-select: none; }
+  .chat-item:hover { background: #26354d; }
+  .chat-item.active { background: #2563eb; }
+  .badge-cnt { background: #22c55e; color: #052e16; font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 12px; min-width: 24px; text-align: center; box-shadow: 0 0 8px rgba(34,197,94,0.65); flex-shrink: 0; }
   .main { flex: 1; display: flex; flex-direction: column; background: #0b1120; min-width: 0; }
   .main-top { padding: 10px 12px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -51,32 +52,16 @@
     .bubble { max-width: 88%; }
   }
 </style>
-<script src="https://onesignal.com" defer>loadRoomPushCfg();
-</script>
 </head>
 <body>
-<div id="pushModal" style="display:none;position:fixed;inset:0;background:rgba(9,13,22,0.88);z-index:200;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#1e293b;border:2px solid #38bdf8;border-radius:18px;padding:20px;max-width:420px;width:100%;">
-    <h3 style="margin:0 0 8px;color:#38bdf8;">🔔 Настройка системных Push (OneSignal)</h3>
-    <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Вставьте ваши App ID и REST API Key из OneSignal. Они зашифруются кодом комнаты и автоматически подключат всю семью.</p>
-    <input type="text" id="osAppId" placeholder="OneSignal App ID" style="width:100%;margin-bottom:10px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;">
-    <input type="password" id="osRestKey" placeholder="OneSignal REST API Key" style="width:100%;margin-bottom:14px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;">
-    <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button class="icon-btn" onclick="document.getElementById('pushModal').style.display='none'">Закрыть</button>
-      <button class="icon-btn" style="background:#16a34a;" onclick="savePushConfig()">Сохранить и включить</button>
-    </div>
-  </div>
-</div>
 
 <div class="login-screen" id="loginScreen">
   <div class="login-card">
-    <img src="icon-192.png" style="width:64px;height:64px;margin-bottom:6px;">
-    <h2 style="margin:0 0 4px;color:#38bdf8;">Tethered [AES-256]</h2>
-    <p style="font-size:12px;color:#cbd5e1;margin:0 0 14px;">Личные диалоги тет-а-тет и закрытая семейная комната</p>
+    <img src="icon-192.png" style="width:68px;height:68px;margin-bottom:8px;">
+    <h2 style="margin:0 0 6px;color:#38bdf8;">Tethered [AES-256]</h2>
+    <p style="font-size:13px;color:#cbd5e1;margin:0 0 16px;">Личные диалоги тет-а-тет и закрытая семейная комната</p>
     <input type="text" id="inName" placeholder="Ваше имя (например: Папа, Мама)">
-    <input type="password" id="inSecret" placeholder="Секретный код комнаты (общий для семьи)">
-    
-    
+    <input type="password" id="inSecret" placeholder="Секретный код комнаты">
     <button class="btn-main" onclick="connectTethered()">Войти на связь ▶</button>
   </div>
 </div>
@@ -99,8 +84,8 @@
         </div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
-        <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#d97706;" onclick="ringTarget()" title="Отправить мгновенный звуковой вызов на телефон">🔔 Позвать</button>
-        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="openPushSetup()" id="btnPushCfg" title="Настроить системные Push">⚙ Push</button><button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
+        <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#d97706;" onclick="ringTarget()">🔔 Позвать</button>
+        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#991b1b;" onclick="wipeCloud()">🧹</button>
       </div>
     </div>
@@ -116,16 +101,17 @@
   </div>
 </div><script>
 const FB_BASE = "https://" + "nebo22-default-rtdb." + "firebaseio." + "com/tethered_rooms/";
-const NTFY_HOST = atob("aHR0cHM6Ly9udGZ5LnNoLw==");
 const EMOJIS = ["😀","😂","🥰","😍","😘","🤗","👍","❤️","🔥","🙏","🎉","👏","😢","🤔","🚗","🏠","🎂","🌹"];
 const QUICK_REACTS = ["❤️","👍","😂","🙏","🔥"];
 const MAX_MSGS = 60;
 
-let myName = "", roomSecret = "", myNtfy = "", roomHash = "", activeTarget = "ALL";
+let myName = "", roomSecret = "", roomHash = "", activeTarget = "ALL";
 let allMessages = [], memberMap = {}, unreadMap = {};
+let lastReadMap = JSON.parse(localStorage.getItem("teth_last_read") || "{}");
 let soundEnabled = true, audioCtx = null, pollTimer = null, pingTimer = null, isSyncing = false, lastWipe = 0;
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){}); document.addEventListener("visibilitychange", function() { if (!document.hidden && roomHash) { publishPresence(); syncRoom(false); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
+document.addEventListener("visibilitychange", function() { if (!document.hidden && roomHash) { publishPresence(); syncRoom(false); } });
 
 const drawer = document.getElementById("emojiDrawer");
 EMOJIS.forEach(function(em) {
@@ -136,12 +122,16 @@ EMOJIS.forEach(function(em) {
 function toggleEmoji() { drawer.style.display = drawer.style.display === "flex" ? "none" : "flex"; }
 function openSidebarMob() { document.getElementById("sidebarPanel").classList.remove("hidden-mob"); }
 
+function markChatRead(chatKey) {
+  lastReadMap[chatKey] = Date.now();
+  localStorage.setItem("teth_last_read", JSON.stringify(lastReadMap));
+}
+
 try {
-  const sv = JSON.parse(localStorage.getItem("tethered_cfg_v2") || "null");
+  const sv = JSON.parse(localStorage.getItem("tethered_cfg_clean") || "null");
   if (sv) {
     document.getElementById("inName").value = sv.n || "";
     document.getElementById("inSecret").value = sv.s || "";
-    
   }
 } catch (e) {}
 
@@ -175,18 +165,18 @@ const CryptoVault = (function() {
   }
   return { hashRoom: hashRoom, encrypt: encrypt, decrypt: decrypt };
 })();
-
-function beep(f1, f2) {
+function beep(isCall) {
   if (!soundEnabled) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = "sine"; o.frequency.setValueAtTime(f1 || 780, audioCtx.currentTime);
-    o.frequency.setValueAtTime(f2 || 1040, audioCtx.currentTime + 0.07);
-    g.gain.setValueAtTime(0.16, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
-    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.19);
+    o.type = "sine";
+    o.frequency.setValueAtTime(isCall ? 980 : 760, audioCtx.currentTime);
+    o.frequency.setValueAtTime(isCall ? 1320 : 1020, audioCtx.currentTime + 0.08);
+    g.gain.setValueAtTime(isCall ? 0.28 : 0.16, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (isCall ? 0.35 : 0.18));
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + (isCall ? 0.36 : 0.19));
   } catch (e) {}
 }
 
@@ -196,159 +186,23 @@ function toggleNotify() {
   if (soundEnabled && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
 }
 
-function notifyIncoming(sender, text) {
-  beep(780, 1040);
+function notifyIncoming(sender, text, isCall) {
+  beep(isCall);
   if (soundEnabled && document.hidden && "Notification" in window && Notification.permission === "granted") {
     new Notification("Tethered: " + sender, { body: text, icon: "icon-192.png" });
   }
 }
 
-async function sendNtfyPing(topic, title, body) {
-  if (!topic) return;
-  try {
-    await fetch(NTFY_HOST + encodeURIComponent(topic), {
-      method: "POST",
-      headers: { "Title": title, "Priority": "high", "Tags": "bell" },
-      body: body
-    });
-  } catch (e) {}
-}
-
-let pushCfg = JSON.parse(localStorage.getItem("teth_os_cfg") || '{"appId":"","restKey":""}');
-let myPlayerId = "";
-
-function openPushSetup() {
-  document.getElementById("osAppId").value = pushCfg.appId || "";
-  document.getElementById("osRestKey").value = pushCfg.restKey || "";
-  document.getElementById("pushModal").style.display = "flex";
-}
-
-async function savePushConfig() {
-  pushCfg.appId = document.getElementById("osAppId").value.trim();
-  pushCfg.restKey = document.getElementById("osRestKey").value.trim();
-  localStorage.setItem("teth_os_cfg", JSON.stringify(pushCfg));
-  document.getElementById("pushModal").style.display = "none";
-  if (pushCfg.appId && pushCfg.restKey) {
-    const enc = btoa(JSON.stringify(pushCfg));
-    await fetch(FB_BASE + "_global_push.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc) });
-  }
-  initOneSignalPush();
-}
-
-async function loadRoomPushCfg() {
-  if (!roomHash) return;
-  try {
-    const r = await fetch(FB_BASE + "_global_push.json");
-    const raw = await r.json();
-    if (raw) {
-      const dec = JSON.parse(atob(raw));
-      if (dec && dec.appId && dec.restKey) {
-        pushCfg = dec;
-        localStorage.setItem("teth_os_cfg", JSON.stringify(pushCfg));
-      }
-    }
-  } catch (e) {}
-  initOneSignalPush();
-}
-
-let osInitialized = false;
-async function initOneSignalPush() {
-  if (!pushCfg.appId || !window.OneSignalDeferred) return;
-  window.OneSignalDeferred.push(async function(OneSignal) {
-    if (!osInitialized) {
-      osInitialized = true;
-      await OneSignal.init({
-        appId: pushCfg.appId,
-        serviceWorkerPath: "/tethered/sw.js",
-        serviceWorkerParam: { scope: "/tethered/" },
-        notifyButton: { enable: false }
-      });
-      OneSignal.User.PushSubscription.addEventListener("change", function(ev) {
-        myPlayerId = (ev.current && ev.current.id) ? ev.current.id : (OneSignal.User.PushSubscription.id || "");
-        updatePushBtnUI();
-        if (myPlayerId) { updatePushBtnUI(); publishPresence(); }
-      });
-    }
-    try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
-    try { await OneSignal.User.PushSubscription.optIn(); } catch (e) {}
-
-    let tries = 0;
-    const waitSub = setInterval(function() {
-      tries++;
-      const subId = OneSignal.User.PushSubscription.id || "";
-      if (subId && subId !== myPlayerId) {
-        myPlayerId = subId;
-        updatePushBtnUI();
-        publishPresence();
-      }
-      if (myPlayerId || tries > 15) clearInterval(waitSub);
-    }, 2000);
-  });
-}
-
-function updatePushBtnUI() {
-  const b = document.getElementById("btnPushCfg");
-  if (!b) return;
-  if (myPlayerId) {
-    b.textContent = "🔔 Push: ВКЛ";
-    b.style.background = "#15803d";
-  } else {
-    b.textContent = "⚙ Push";
-    b.style.background = "#334155";
-  }
-}
-
-async function sendWebPush(targetIds, title, text) {
-  if (!pushCfg.appId || !pushCfg.restKey || !targetIds.length) return;
-  try {
-    await fetch("https://onesignal.com", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Key " + pushCfg.restKey },
-      body: JSON.stringify({
-        app_id: pushCfg.appId,
-        include_subscription_ids: targetIds,
-        headings: { en: title, ru: title },
-        contents: { en: text, ru: text },
-        url: "https://github.io"
-      })
-    });
-  } catch (e) {}
-}
-async function triggerTargetPush(noteText) {
-  const ids = [];
-  if (activeTarget === 'ALL') { Object.keys(memberMap).forEach(function(k) { if (k !== myName && memberMap[k].pid) ids.push(memberMap[k].pid); }); sendWebPush(ids, 'Tethered: Общая комната', myName + ': ' + noteText); } else if (memberMap[activeTarget] && memberMap[activeTarget].pid) { sendWebPush([memberMap[activeTarget].pid], 'Tethered: ' + myName, noteText); }
-  if (activeTarget === "ALL") {
-    for (const name of Object.keys(memberMap)) {
-      if (name !== myName && memberMap[name].ntfy) {
-        sendNtfyPing(memberMap[name].ntfy, "Tethered: Общая комната", myName + ": " + noteText);
-      }
-    }
-  } else if (memberMap[activeTarget] && memberMap[activeTarget].ntfy) {
-    sendNtfyPing(memberMap[activeTarget].ntfy, "Tethered: Лично от " + myName, noteText);
-  }
-}
-
 async function ringTarget() {
-  if (activeTarget === "ALL") {
-    await pushPacket({ kind: "text", sender: myName, to: "ALL", text: "🔔 Позвал(а) всех на связь!" });
-    await triggerTargetPush("Просит выйти на связь в общую комнату!");
-    alert("Звонок отправлен всем участникам комнаты!");
-  } else {
-    const info = memberMap[activeTarget];
-    await pushPacket({ kind: "text", sender: myName, to: activeTarget, text: "🔔 Вызов на личную связь!" });
-    if (info && info.pid) {
-      await triggerTargetPush("Вызывает вас на личную связь!");
-      alert("Мгновенный Push-вызов отправлен на телефон: " + activeTarget);
-    } else {
-      alert("Сообщение-вызов отправлено в чат, но на телефоне у " + activeTarget + " ещё не разрешены уведомления в браузере (пусть откроет Tethered и нажмёт «Разрешить»).");
-    }
-  }
+  if (!roomHash) return;
+  const txt = activeTarget === "ALL" ? "🔔 Позвал(а) всех на связь!" : "🔔 Вызов на личную связь!";
+  await pushPacket({ kind: "call", sender: myName, to: activeTarget, text: txt });
   syncRoom(false);
 }
 
 async function publishPresence() {
   if (!roomHash || !myName) return;
-  const enc = await CryptoVault.encrypt({ name: myName, ntfy: myNtfy, pid: myPlayerId, ts: Date.now() }, roomSecret);
+  const enc = await CryptoVault.encrypt({ name: myName, ts: Date.now() }, roomSecret);
   const safeKey = btoa(unescape(encodeURIComponent(myName))).replace(/[^a-zA-Z0-9]/g, "");
   fetch(FB_BASE + roomHash + "/peers/" + safeKey + ".json", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc)
@@ -358,16 +212,16 @@ async function publishPresence() {
 async function connectTethered() {
   const n = document.getElementById("inName").value.trim();
   const s = document.getElementById("inSecret").value.trim();
-  const nt = "";
   if (!n || !s) return alert("Введите ваше имя и секретный код комнаты!");
-  myName = n; roomSecret = s; myNtfy = nt;
+  myName = n; roomSecret = s;
   roomHash = await CryptoVault.hashRoom(s);
-  localStorage.setItem("tethered_cfg_v2", JSON.stringify({ n: myName, s: roomSecret, ntfy: myNtfy }));
+  localStorage.setItem("tethered_cfg_clean", JSON.stringify({ n: myName, s: roomSecret }));
   document.getElementById("loginScreen").style.display = "none";
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
 
   allMessages = []; memberMap = {}; unreadMap = {};
-  await publishPresence(); await loadRoomPushCfg();
+  activeTarget = "ALL";
+  await publishPresence();
   await syncRoom(true);
   if (pollTimer) clearInterval(pollTimer);
   if (pingTimer) clearInterval(pingTimer);
@@ -379,6 +233,16 @@ function logoutTethered() {
   if (pollTimer) clearInterval(pollTimer);
   if (pingTimer) clearInterval(pingTimer);
   document.getElementById("loginScreen").style.display = "flex";
+}
+
+function switchChat(targetId, labelText) {
+  activeTarget = targetId;
+  unreadMap[targetId] = 0;
+  markChatRead(targetId);
+  document.getElementById("chatTitle").textContent = labelText;
+  document.getElementById("sidebarPanel").classList.add("hidden-mob");
+  renderSidebar();
+  renderMessages();
 }
 
 function renderSidebar() {
@@ -395,17 +259,13 @@ function renderSidebar() {
     const div = document.createElement("div");
     div.className = "chat-item" + (activeTarget === it.id ? " active" : "");
     const u = unreadMap[it.id] || 0;
-    const badge = u ? '<span class="badge-cnt">' + u + '</span>' : '';
+    const badge = u > 0 ? '<span class="badge-cnt">' + u + '</span>' : '';
     div.innerHTML = '<div><div style="font-weight:700;font-size:15px;">' + it.label + '</div><div style="font-size:11px;color:#cbd5e1;">' + it.sub + '</div></div>' + badge;
-    div.onclick = function() {
-      activeTarget = it.id; unreadMap[it.id] = 0; markChatRead(it.id);
-      document.getElementById("chatTitle").textContent = it.label;
-      document.getElementById("sidebarPanel").classList.add("hidden-mob");
-      renderSidebar(); renderMessages();
-    };
+    div.addEventListener("click", function() { switchChat(it.id, it.label); });
     list.appendChild(div);
   });
 }
+
 function renderMessages() {
   const box = document.getElementById("msgBox");
   box.innerHTML = "";
@@ -450,7 +310,6 @@ function renderMessages() {
   });
   box.scrollTop = box.scrollHeight;
 }
-
 async function pushPacket(payload) {
   const now = new Date();
   const timeStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
@@ -525,11 +384,24 @@ async function syncRoom(initial) {
       allMessages.push(dec);
       changed = true;
 
-      const isForMe = dec.to === "ALL" || dec.to === myName || dec.sender === myName;
-      const msgTs = parseInt(dec.id.split("_")[0], 10) || 0; const cKey = dec.to === "ALL" ? "ALL" : dec.sender; if (dec.sender !== myName && isForMe && (!initial || msgTs > (lastReadMap[cKey] || 0))) {
+      const isForMe = dec.to === "ALL" || dec.to === myName;
+      if (dec.sender !== myName && isForMe) {
         const chatKey = dec.to === "ALL" ? "ALL" : dec.sender;
-        if (activeTarget !== chatKey) unreadMap[chatKey] = (unreadMap[chatKey] || 0) + 1;
-        notifyIncoming(dec.sender, dec.text || (dec.kind === "voice" ? "Голосовое сообщение" : "Вложение"));
+        const msgTs = parseInt(dec.id.split("_")[0], 10) || 0;
+        const lastSeen = lastReadMap[chatKey] || 0;
+
+        if (initial) {
+          if (msgTs > lastSeen && chatKey !== activeTarget) {
+            unreadMap[chatKey] = (unreadMap[chatKey] || 0) + 1;
+          }
+        } else {
+          if (activeTarget !== chatKey) {
+            unreadMap[chatKey] = (unreadMap[chatKey] || 0) + 1;
+          } else {
+            markChatRead(chatKey);
+          }
+          notifyIncoming(dec.sender, dec.text || (dec.kind === "voice" ? "Голосовое сообщение" : "Вложение"), dec.kind === "call");
+        }
       }
     }
 
@@ -545,8 +417,8 @@ async function sendTextMsg() {
   const txt = inp.value.trim();
   if (!txt || !roomHash) return;
   inp.value = ""; drawer.style.display = "none";
+  markChatRead(activeTarget);
   await pushPacket({ kind: "text", sender: myName, to: activeTarget, text: txt });
-  triggerTargetPush(txt);
   syncRoom(false);
 }
 
@@ -566,7 +438,6 @@ async function handleFilePick(input) {
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       const dataUrl = c.toDataURL("image/jpeg", 0.78);
       await pushPacket({ kind: "image", sender: myName, to: activeTarget, text: "", dataUrl: dataUrl });
-      triggerTargetPush("Отправил(а) фотографию");
       syncRoom(false);
     };
   } else {
@@ -574,7 +445,6 @@ async function handleFilePick(input) {
     r.onload = async function() {
       const kind = f.type.startsWith("video/") ? "video" : "file";
       await pushPacket({ kind: kind, sender: myName, to: activeTarget, text: "", fileName: f.name, dataUrl: r.result });
-      triggerTargetPush(kind === "video" ? "Отправил(а) видео" : "Отправил(а) файл: " + f.name);
       syncRoom(false);
     };
     r.readAsDataURL(f);
@@ -599,7 +469,6 @@ btnMic.addEventListener("pointerdown", async function(e) {
       const r = new FileReader();
       r.onload = async function() {
         await pushPacket({ kind: "voice", sender: myName, to: activeTarget, text: "🎤 Голосовое сообщение", dataUrl: r.result });
-        triggerTargetPush("Отправил(а) голосовое сообщение");
         syncRoom(false);
       };
       r.readAsDataURL(blob);
@@ -621,7 +490,6 @@ async function wipeCloud() {
   const ts = Date.now(); lastWipe = ts; allMessages = []; renderMessages();
   await fetch(FB_BASE + roomHash + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wipeTs: ts }) });
 }
-loadRoomPushCfg();
 </script>
 </body>
 </html>
