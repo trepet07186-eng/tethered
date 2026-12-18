@@ -51,6 +51,13 @@
     .mob-back { display: inline-block; }
     .bubble { max-width: 88%; }
   }
+  @media (max-width: 720px) {
+    .main-top { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
+    .main-top > div:first-child { width: 100%; }
+    .main-top > div:last-child { width: 100%; justify-content: space-between; }
+    .main-top > div:last-child .icon-btn { flex: 1; text-align: center; padding: 7px 6px; font-size: 12px; }
+    #netStatus { white-space: nowrap; }
+  }
 </style>
 </head>
 <body>
