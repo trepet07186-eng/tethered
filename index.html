@@ -227,9 +227,9 @@ async function savePushConfig() {
   pushCfg.restKey = document.getElementById("osRestKey").value.trim();
   localStorage.setItem("teth_os_cfg", JSON.stringify(pushCfg));
   document.getElementById("pushModal").style.display = "none";
-  if (roomHash && pushCfg.appId && pushCfg.restKey) {
-    const enc = await CryptoVault.encrypt(pushCfg, roomSecret);
-    await fetch(FB_BASE + roomHash + "/push_cfg.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc) });
+  if (pushCfg.appId && pushCfg.restKey) {
+    const enc = btoa(JSON.stringify(pushCfg));
+    await fetch(FB_BASE + "_global_push.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc) });
   }
   initOneSignalPush();
 }
@@ -237,10 +237,10 @@ async function savePushConfig() {
 async function loadRoomPushCfg() {
   if (!roomHash) return;
   try {
-    const r = await fetch(FB_BASE + roomHash + "/push_cfg.json");
+    const r = await fetch(FB_BASE + "_global_push.json");
     const raw = await r.json();
     if (raw) {
-      const dec = await CryptoVault.decrypt(raw, roomSecret);
+      const dec = JSON.parse(atob(raw));
       if (dec && dec.appId && dec.restKey) {
         pushCfg = dec;
         localStorage.setItem("teth_os_cfg", JSON.stringify(pushCfg));
