@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Tethered — Семейная связь [AES-256]</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; background: #0b1120; color: #f8fafc; overflow: hidden; }
+  .login-screen { position: fixed; inset: 0; background: radial-gradient(circle at top, #1e3a8a, #0b1120); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+  .login-card { background: #1e293b; border: 2px solid #38bdf8; border-radius: 22px; padding: 24px; max-width: 400px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .login-card input { width: 100%; margin-bottom: 12px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 12px; padding: 12px; font-size: 16px; }
+  .btn-main { width: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff; border: none; border-radius: 12px; padding: 13px; font-size: 17px; font-weight: 800; cursor: pointer; }
+  .app { display: flex; height: 100vh; max-width: 1280px; margin: 0 auto; }
+  .sidebar { width: 290px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; }
+  .side-top { padding: 12px 14px; background: #0f172a; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+  .chat-list { flex: 1; overflow-y: auto; }
+  .chat-item { padding: 12px 14px; border-bottom: 1px solid #334155; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .chat-item:hover, .chat-item.active { background: #2563eb; }
+  .badge-cnt { background: #22c55e; color: #052e16; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; }
+  .main { flex: 1; display: flex; flex-direction: column; background: #0b1120; min-width: 0; }
+  .main-top { padding: 10px 14px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble { max-width: 78%; padding: 10px 13px; border-radius: 16px; background: #1e293b; border: 1px solid #334155; align-self: flex-start; word-wrap: break-word; }
+  .bubble.mine { background: #1d4ed8; border-color: #3b82f6; align-self: flex-end; }
+  .b-head { font-size: 12px; font-weight: 800; color: #93c5fd; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 10px; }
+  .bubble.mine .b-head { color: #fde047; }
+  .b-text { font-size: 15px; line-height: 1.42; white-space: pre-wrap; }
+  .b-media img, .b-media video { max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 6px; display: block; }
+  .react-bar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+  .r-chip { background: rgba(15,23,42,0.7); border: 1px solid #475569; border-radius: 10px; padding: 2px 6px; font-size: 12px; cursor: pointer; color: #fff; }
+  .r-add { opacity: 0.65; font-size: 12px; cursor: pointer; padding: 2px 5px; }
+  .emoji-drawer { display: none; padding: 8px 12px; background: #1e293b; border-top: 1px solid #334155; flex-wrap: wrap; gap: 8px; font-size: 22px; }
+  .emoji-drawer span { cursor: pointer; }
+  .composer { padding: 8px 10px; background: #1e293b; border-top: 1px solid #334155; display: flex; align-items: center; gap: 6px; }
+  .composer input[type="text"] { flex: 1; min-width: 0; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 12px; padding: 10px 12px; font-size: 15px; outline: none; }
+  .icon-btn { background: #334155; color: #fff; border: none; border-radius: 10px; padding: 9px 11px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+  .icon-btn.rec { background: #dc2626; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: 0.6; } }
+  @media (max-width: 720px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; height: 26vh; border-right: none; border-bottom: 1px solid #334155; }
+    .main { height: 74vh; }
+    .bubble { max-width: 88%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <img src="icon-192.png" style="width:72px;height:72px;margin-bottom:8px;">
+    <h2 style="margin:0 0 6px;color:#38bdf8;">Tethered [AES-256]</h2>
+    <p style="font-size:13px;color:#cbd5e1;margin:0 0 16px;">Закрытая семейная связь. Все сообщения, голос и файлы шифруются ключом вашей комнаты.</p>
+    <input type="text" id="inName" placeholder="Ваше имя (например: Папа, Мама, Миша)">
+    <input type="password" id="inSecret" placeholder="Секретный код семейной комнаты">
+    <button class="btn-main" onclick="connectTethered()">Войти в комнату ▶</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="side-top">
+      <span style="font-weight:800;color:#38bdf8;">🔗 Tethered</span>
+      <button class="icon-btn" style="font-size:12px;padding:6px 10px;" onclick="logoutTethered()">Выйти</button>
+    </div>
+    <div class="chat-list" id="chatList"></div>
+  </div>
+  <div class="main">
+    <div class="main-top">
+      <div>
+        <div id="chatTitle" style="font-weight:800;font-size:15px;">🏠 Общая семейная комната</div>
+        <div id="netStatus" style="font-size:11px;color:#4ade80;">AES-256 • На связи</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="icon-btn" style="font-size:12px;padding:6px 10px;" onclick="toggleNotify()" id="btnNotif">🔔 Звук: ВКЛ</button>
+        <button class="icon-btn" style="font-size:12px;padding:6px 10px;background:#991b1b;" onclick="wipeCloud()">🧹 Очистить</button>
+      </div>
+    </div>
+    <div class="msgs" id="msgBox"></div>
+    <div class="emoji-drawer" id="emojiDrawer"></div>
+    <div class="composer">
+      <button class="icon-btn" onclick="toggleEmoji()">😀</button>
+      <label class="icon-btn" title="Отправить фото, видео или файл">📎<input type="file" id="fileInput" style="display:none" onchange="handleFilePick(this)"></label>
+      <input type="text" id="msgInput" placeholder="Сообщение..." onkeydown="if(event.key==='Enter') sendTextMsg()">
+      <button class="icon-btn" id="btnMic" title="Удерживайте для записи голоса">🎙</button>
+      <button class="icon-btn" style="background:#2563eb;" onclick="sendTextMsg()">➤</button>
+    </div>
+  </div>
+</div><script>
+const FB_BASE = "https://" + "nebo22-default-rtdb." + "firebaseio." + "com/tethered_rooms/";
+const EMOJIS = ["😀","😂","🥰","😍","😘","🤗","👍","❤️","🔥","🙏","🎉","👏","😢","🤔","🚗","🏠","🎂","🌹"];
+const QUICK_REACTS = ["❤️","👍","😂","🙏","🔥"];
+
+let myName = "", roomSecret = "", roomHash = "", activeTarget = "ALL";
+let knownIds = new Set(), allMessages = [], members = new Set(), unreadMap = {};
+let soundEnabled = true, audioCtx = null, pollTimer = null, isSyncing = false, lastWipe = 0;
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+const drawer = document.getElementById("emojiDrawer");
+EMOJIS.forEach(em => {
+  const s = document.createElement("span"); s.textContent = em;
+  s.onclick = () => { document.getElementById("msgInput").value += em; document.getElementById("msgInput").focus(); };
+  drawer.appendChild(s);
+});
+function toggleEmoji() { drawer.style.display = drawer.style.display === "flex" ? "none" : "flex"; }
+
+try {
+  const sv = JSON.parse(localStorage.getItem("tethered_cfg") || "null");
+  if (sv) { document.getElementById("inName").value = sv.n || ""; document.getElementById("inSecret").value = sv.s || ""; }
+} catch (e) {}
+
+const CryptoVault = (() => {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const SALT = enc.encode("TETHERED_FAMILY_2026_SALT");
+  async function hashRoom(sec) {
+    const buf = await crypto.subtle.digest("SHA-256", enc.encode("TETH_" + sec));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  }
+  async function derive(sec) {
+    const base = await crypto.subtle.importKey("raw", enc.encode(sec), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: SALT, iterations: 10000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function encrypt(obj, sec) {
+    const key = await derive(sec), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj)));
+    const comb = new Uint8Array(iv.length + ct.byteLength);
+    comb.set(iv, 0); comb.set(new Uint8Array(ct), iv.length);
+    let bin = ""; for (let i = 0; i < comb.length; i++) bin += String.fromCharCode(comb[i]);
+    return btoa(bin);
+  }
+  async function decrypt(b64, sec) {
+    try {
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const key = await derive(sec);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+      return JSON.parse(dec.decode(plain));
+    } catch (e) { return null; }
+  }
+  return { hashRoom, encrypt, decrypt };
+})();
+
+function beep(f1 = 780, f2 = 1040) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(f1, audioCtx.currentTime);
+    o.frequency.setValueAtTime(f2, audioCtx.currentTime + 0.07);
+    g.gain.setValueAtTime(0.16, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.19);
+  } catch (e) {}
+}
+
+function toggleNotify() {
+  soundEnabled = !soundEnabled;
+  document.getElementById("btnNotif").textContent = soundEnabled ? "🔔 Звук: ВКЛ" : "🔕 Звук: ВЫКЛ";
+  if (soundEnabled && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
+}
+
+function notifyIncoming(sender, text) {
+  beep();
+  if (soundEnabled && document.hidden && "Notification" in window && Notification.permission === "granted") {
+    new Notification("Tethered: " + sender, { body: text, icon: "icon-192.png" });
+  }
+}
+
+async function connectTethered() {
+  const n = document.getElementById("inName").value.trim();
+  const s = document.getElementById("inSecret").value.trim();
+  if (!n || !s) return alert("Введите ваше имя и секретный код комнаты!");
+  myName = n; roomSecret = s;
+  roomHash = await CryptoVault.hashRoom(s);
+  localStorage.setItem("tethered_cfg", JSON.stringify({ n: myName, s: roomSecret }));
+  document.getElementById("loginScreen").style.display = "none";
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+
+  knownIds.clear(); allMessages = []; members.clear(); unreadMap = {};
+  await pushPacket({ kind: "join", sender: myName, to: "ALL", text: "вошёл(ла) в комнату" });
+  await syncRoom(true);
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => syncRoom(false), 1800);
+}
+
+function logoutTethered() {
+  if (pollTimer) clearInterval(pollTimer);
+  document.getElementById("loginScreen").style.display = "flex";
+}
+
+function renderSidebar() {
+  const list = document.getElementById("chatList");
+  list.innerHTML = "";
+  const items = [{ id: "ALL", label: "🏠 Общая комната" }];
+  members.forEach(m => { if (m !== myName) items.push({ id: m, label: "👤 " + m }); });
+
+  items.forEach(it => {
+    const div = document.createElement("div");
+    div.className = "chat-item" + (activeTarget === it.id ? " active" : "");
+    const u = unreadMap[it.id] || 0;
+    div.innerHTML = `<span>${it.label}</span>${u ? `<span class="badge-cnt">${u}</span>` : ""}`;
+    div.onclick = () => {
+      activeTarget = it.id; unreadMap[it.id] = 0;
+      document.getElementById("chatTitle").textContent = it.label;
+      renderSidebar(); renderMessages();
+    };
+    list.appendChild(div);
+  });
+}
+
+function renderMessages() {
+  const box = document.getElementById("msgBox");
+  box.innerHTML = "";
+  const filtered = allMessages.filter(m => {
+    if (activeTarget === "ALL") return m.to === "ALL";
+    return (m.sender === myName && m.to === activeTarget) || (m.sender === activeTarget && m.to === myName);
+  });
+
+  filtered.forEach(m => {
+    const isMine = m.sender === myName;
+    const b = document.createElement("div");
+    b.className = "bubble" + (isMine ? " mine" : "");
+
+    let mediaHtml = "";
+    if (m.kind === "voice") {
+      mediaHtml = `<audio controls src="${m.dataUrl}" style="max-width:230px;height:36px;margin-top:6px;"></audio>`;
+    } else if (m.kind === "image") {
+      mediaHtml = `<div class="b-media"><img src="${m.dataUrl}" onclick="window.open(this.src)"></div>`;
+    } else if (m.kind === "video") {
+      mediaHtml = `<div class="b-media"><video controls src="${m.dataUrl}"></video></div>`;
+    } else if (m.kind === "file") {
+      mediaHtml = `<div style="margin-top:6px;"><a href="${m.dataUrl}" download="${m.fileName || 'file'}" style="color:#fde047;font-weight:700;">📎 Скачать: ${m.fileName}</a></div>`;
+    }
+
+    const rBar = document.createElement("div");
+    rBar.className = "react-bar";
+    const reacts = m.reacts || {};
+    Object.keys(reacts).forEach(rk => {
+      if (reacts[rk] && reacts[rk].length > 0) {
+        const chip = document.createElement("button");
+        chip.className = "r-chip";
+        chip.textContent = `${rk} ${reacts[rk].length}`;
+        chip.onclick = () => toggleReaction(m.id, rk);
+        rBar.appendChild(chip);
+      }
+    });
+    QUICK_REACTS.forEach(qr => {
+      const add = document.createElement("span");
+      add.className = "r-add"; add.textContent = qr;
+      add.onclick = () => toggleReaction(m.id, qr);
+      rBar.appendChild(add);
+    });
+
+    b.innerHTML = `<div class="b-head"><span>${m.sender}</span><span>${m.time}</span></div><div class="b-text">${(m.text || "").replace(/</g, "&lt;")}</div>${mediaHtml}`;
+    b.appendChild(rBar);
+    box.appendChild(b);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+async function pushPacket(payload) {
+  const now = new Date();
+  const timeStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const id = Date.now() + "_" + Math.floor(100 + Math.random() * 900);
+  const fullObj = { id, time: timeStr, ...payload };
+  const enc = await CryptoVault.encrypt(fullObj, roomSecret);
+  await fetch(FB_BASE + roomHash + "/msgs/" + id + ".json", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc)
+  });
+}
+
+async function toggleReaction(msgId, emoji) {
+  const target = allMessages.find(x => x.id === msgId);
+  if (!target) return;
+  if (!target.reacts) target.reacts = {};
+  if (!target.reacts[emoji]) target.reacts[emoji] = [];
+  const idx = target.reacts[emoji].indexOf(myName);
+  if (idx >= 0) target.reacts[emoji].splice(idx, 1); else target.reacts[emoji].push(myName);
+  const enc = await CryptoVault.encrypt(target, roomSecret);
+  await fetch(FB_BASE + roomHash + "/msgs/" + msgId + ".json", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc)
+  });
+  renderMessages();
+}
+
+async function syncRoom(initial) {
+  if (!roomHash || isSyncing) return;
+  isSyncing = true;
+  try {
+    const res = await fetch(FB_BASE + roomHash + ".json?t=" + Date.now());
+    const data = await res.json();
+    document.getElementById("netStatus").textContent = "AES-256 • На связи";
+    document.getElementById("netStatus").style.color = "#4ade80";
+
+    if (data && data.wipeTs && data.wipeTs > lastWipe) {
+      lastWipe = data.wipeTs; knownIds.clear(); allMessages = [];
+    }
+
+    const raw = (data && data.msgs) ? data.msgs : {};
+    const keys = Object.keys(raw).sort();
+    let changed = false;
+
+    for (const k of keys) {
+      const dec = await CryptoVault.decrypt(raw[k], roomSecret);
+      if (!dec || !dec.sender) continue;
+      members.add(dec.sender);
+
+      const existingIdx = allMessages.findIndex(x => x.id === dec.id);
+      if (existingIdx >= 0) {
+        if (JSON.stringify(allMessages[existingIdx].reacts) !== JSON.stringify(dec.reacts)) {
+          allMessages[existingIdx] = dec; changed = true;
+        }
+        continue;
+      }
+
+      knownIds.add(k);
+      allMessages.push(dec);
+      changed = true;
+
+      const isForMe = dec.to === "ALL" || dec.to === myName || dec.sender === myName;
+      if (!initial && dec.sender !== myName && isForMe) {
+        const chatKey = dec.to === "ALL" ? "ALL" : dec.sender;
+        if (activeTarget !== chatKey) unreadMap[chatKey] = (unreadMap[chatKey] || 0) + 1;
+        notifyIncoming(dec.sender, dec.text || (dec.kind === "voice" ? "Голосовое сообщение" : "Вложение"));
+      }
+    }
+
+    if (changed || initial) { renderSidebar(); renderMessages(); }
+  } catch (e) {
+    document.getElementById("netStatus").textContent = "Переподключение...";
+    document.getElementById("netStatus").style.color = "#facc15";
+  } finally { isSyncing = false; }
+}
+
+async function sendTextMsg() {
+  const inp = document.getElementById("msgInput");
+  const txt = inp.value.trim();
+  if (!txt || !roomHash) return;
+  inp.value = ""; drawer.style.display = "none";
+  await pushPacket({ kind: "text", sender: myName, to: activeTarget, text: txt });
+  syncRoom(false);
+}
+
+async function handleFilePick(input) {
+  const f = input.files[0];
+  input.value = "";
+  if (!f || !roomHash) return;
+  if (f.size > 4.5 * 1024 * 1024) return alert("Выберите файл или видео до 4.5 МБ (фото сжимаются автоматически).");
+
+  if (f.type.startsWith("image/")) {
+    const img = new Image();
+    img.src = URL.createObjectURL(f);
+    img.onload = async () => {
+      const c = document.createElement("canvas");
+      const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+      c.width = img.width * scale; c.height = img.height * scale;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL("image/jpeg", 0.78);
+      await pushPacket({ kind: "image", sender: myName, to: activeTarget, text: "", dataUrl });
+      syncRoom(false);
+    };
+  } else {
+    const r = new FileReader();
+    r.onload = async () => {
+      const kind = f.type.startsWith("video/") ? "video" : "file";
+      await pushPacket({ kind, sender: myName, to: activeTarget, text: "", fileName: f.name, dataUrl: r.result });
+      syncRoom(false);
+    };
+    r.readAsDataURL(f);
+  }
+}
+
+// Запись голосовых сообщений по удержанию кнопки микрофона
+let mediaRec = null, voiceChunks = [], recStart = 0;
+const btnMic = document.getElementById("btnMic");
+
+btnMic.addEventListener("pointerdown", async (e) => {
+  e.preventDefault();
+  if (!roomHash) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceChunks = []; recStart = Date.now();
+    mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = ev => { if (ev.data.size > 0) voiceChunks.push(ev.data); };
+    mediaRec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      if (Date.now() - recStart < 450 || !voiceChunks.length) return;
+      const blob = new Blob(voiceChunks, { type: mediaRec.mimeType || "audio/webm" });
+      const r = new FileReader();
+      r.onload = async () => {
+        await pushPacket({ kind: "voice", sender: myName, to: activeTarget, text: "🎤 Голосовое сообщение", dataUrl: r.result });
+        syncRoom(false);
+      };
+      r.readAsDataURL(blob);
+    };
+    mediaRec.start();
+    btnMic.classList.add("rec");
+  } catch (err) { alert("Разрешите доступ к микрофону для записи голосовых сообщений."); }
+});
+
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => {
+  btnMic.addEventListener(ev, () => {
+    btnMic.classList.remove("rec");
+    if (mediaRec && mediaRec.state === "recording") mediaRec.stop();
+  });
+});
+
+async function wipeCloud() {
+  if (!roomHash || !confirm("Удалить всю переписку и файлы этой комнаты из облака?")) return;
+  const ts = Date.now(); lastWipe = ts; allMessages = []; renderMessages();
+  await fetch(FB_BASE + roomHash + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wipeTs: ts }) });
+}
+</script>
+</body>
+</html>
