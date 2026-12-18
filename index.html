@@ -51,7 +51,8 @@
     .bubble { max-width: 88%; }
   }
 </style>
-<script src="https://onesignal.com" defer></script>
+<script src="https://onesignal.com" defer>loadRoomPushCfg();
+</script>
 </head>
 <body>
 <div id="pushModal" style="display:none;position:fixed;inset:0;background:rgba(9,13,22,0.88);z-index:200;align-items:center;justify-content:center;padding:16px;">
@@ -307,11 +308,11 @@ async function ringTarget() {
   } else {
     const info = memberMap[activeTarget];
     await pushPacket({ kind: "text", sender: myName, to: activeTarget, text: "🔔 Вызов на личную связь!" });
-    if (info && (info.pid || info.ntfy)) {
+    if (info && info.pid) {
       await triggerTargetPush("Вызывает вас на личную связь!");
-      alert("Мгновенный звонок отправлен на телефон: " + activeTarget);
+      alert("Мгновенный Push-вызов отправлен на телефон: " + activeTarget);
     } else {
-      alert("Сообщение-вызов отправлено в чат, но " + activeTarget + " ещё не указал(а) свой код ntfy при входе.");
+      alert("Сообщение-вызов отправлено в чат, но на телефоне у " + activeTarget + " ещё не разрешены уведомления в браузере (пусть откроет Tethered и нажмёт «Разрешить»).");
     }
   }
   syncRoom(false);
@@ -592,6 +593,7 @@ async function wipeCloud() {
   const ts = Date.now(); lastWipe = ts; allMessages = []; renderMessages();
   await fetch(FB_BASE + roomHash + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wipeTs: ts }) });
 }
+loadRoomPushCfg();
 </script>
 </body>
 </html>
