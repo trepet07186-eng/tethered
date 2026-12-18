@@ -51,8 +51,21 @@
     .bubble { max-width: 88%; }
   }
 </style>
+<script src="https://onesignal.com" defer></script>
 </head>
 <body>
+<div id="pushModal" style="display:none;position:fixed;inset:0;background:rgba(9,13,22,0.88);z-index:200;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#1e293b;border:2px solid #38bdf8;border-radius:18px;padding:20px;max-width:420px;width:100%;">
+    <h3 style="margin:0 0 8px;color:#38bdf8;">🔔 Настройка системных Push (OneSignal)</h3>
+    <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Вставьте ваши App ID и REST API Key из OneSignal. Они зашифруются кодом комнаты и автоматически подключат всю семью.</p>
+    <input type="text" id="osAppId" placeholder="OneSignal App ID" style="width:100%;margin-bottom:10px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;">
+    <input type="password" id="osRestKey" placeholder="OneSignal REST API Key" style="width:100%;margin-bottom:14px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;">
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="icon-btn" onclick="document.getElementById('pushModal').style.display='none'">Закрыть</button>
+      <button class="icon-btn" style="background:#16a34a;" onclick="savePushConfig()">Сохранить и включить</button>
+    </div>
+  </div>
+</div>
 
 <div class="login-screen" id="loginScreen">
   <div class="login-card">
@@ -86,7 +99,7 @@
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#d97706;" onclick="ringTarget()" title="Отправить мгновенный звуковой вызов на телефон">🔔 Позвать</button>
-        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
+        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="openPushSetup()" title="Настроить системные Push">⚙ Push</button><button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#991b1b;" onclick="wipeCloud()">🧹</button>
       </div>
     </div>
@@ -200,7 +213,81 @@ async function sendNtfyPing(topic, title, body) {
   } catch (e) {}
 }
 
+let pushCfg = JSON.parse(localStorage.getItem("teth_os_cfg") || '{"appId":"","restKey":""}');
+let myPlayerId = "";
+
+function openPushSetup() {
+  document.getElementById("osAppId").value = pushCfg.appId || "";
+  document.getElementById("osRestKey").value = pushCfg.restKey || "";
+  document.getElementById("pushModal").style.display = "flex";
+}
+
+async function savePushConfig() {
+  pushCfg.appId = document.getElementById("osAppId").value.trim();
+  pushCfg.restKey = document.getElementById("osRestKey").value.trim();
+  localStorage.setItem("teth_os_cfg", JSON.stringify(pushCfg));
+  document.getElementById("pushModal").style.display = "none";
+  if (roomHash && pushCfg.appId && pushCfg.restKey) {
+    const enc = await CryptoVault.encrypt(pushCfg, roomSecret);
+    await fetch(FB_BASE + roomHash + "/push_cfg.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc) });
+  }
+  initOneSignalPush();
+}
+
+async function loadRoomPushCfg() {
+  if (!roomHash) return;
+  try {
+    const r = await fetch(FB_BASE + roomHash + "/push_cfg.json");
+    const raw = await r.json();
+    if (raw) {
+      const dec = await CryptoVault.decrypt(raw, roomSecret);
+      if (dec && dec.appId && dec.restKey) {
+        pushCfg = dec;
+        localStorage.setItem("teth_os_cfg", JSON.stringify(pushCfg));
+      }
+    }
+  } catch (e) {}
+  initOneSignalPush();
+}
+
+async function initOneSignalPush() {
+  if (!pushCfg.appId || !window.OneSignalDeferred) return;
+  window.OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: pushCfg.appId,
+      serviceWorkerPath: "/tethered/sw.js",
+      serviceWorkerParam: { scope: "/tethered/" },
+      notifyButton: { enable: false }
+    });
+    await OneSignal.Notifications.requestPermission();
+    myPlayerId = OneSignal.User.PushSubscription.id || "";
+    if (myPlayerId) publishPresence();
+    OneSignal.User.PushSubscription.addEventListener("change", function(ev) {
+      myPlayerId = ev.current.id || "";
+      publishPresence();
+    });
+  });
+}
+
+async function sendWebPush(targetIds, title, text) {
+  if (!pushCfg.appId || !pushCfg.restKey || !targetIds.length) return;
+  try {
+    await fetch("https://onesignal.com", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Key " + pushCfg.restKey },
+      body: JSON.stringify({
+        app_id: pushCfg.appId,
+        include_subscription_ids: targetIds,
+        headings: { en: title, ru: title },
+        contents: { en: text, ru: text },
+        url: "https://github.io"
+      })
+    });
+  } catch (e) {}
+}
 async function triggerTargetPush(noteText) {
+  const ids = [];
+  if (activeTarget === 'ALL') { Object.keys(memberMap).forEach(function(k) { if (k !== myName && memberMap[k].pid) ids.push(memberMap[k].pid); }); sendWebPush(ids, 'Tethered: Общая комната', myName + ': ' + noteText); } else if (memberMap[activeTarget] && memberMap[activeTarget].pid) { sendWebPush([memberMap[activeTarget].pid], 'Tethered: ' + myName, noteText); }
   if (activeTarget === "ALL") {
     for (const name of Object.keys(memberMap)) {
       if (name !== myName && memberMap[name].ntfy) {
@@ -220,7 +307,7 @@ async function ringTarget() {
   } else {
     const info = memberMap[activeTarget];
     await pushPacket({ kind: "text", sender: myName, to: activeTarget, text: "🔔 Вызов на личную связь!" });
-    if (info && info.ntfy) {
+    if (info && (info.pid || info.ntfy)) {
       await triggerTargetPush("Вызывает вас на личную связь!");
       alert("Мгновенный звонок отправлен на телефон: " + activeTarget);
     } else {
@@ -232,7 +319,7 @@ async function ringTarget() {
 
 async function publishPresence() {
   if (!roomHash || !myName) return;
-  const enc = await CryptoVault.encrypt({ name: myName, ntfy: myNtfy, ts: Date.now() }, roomSecret);
+  const enc = await CryptoVault.encrypt({ name: myName, ntfy: myNtfy, pid: myPlayerId, ts: Date.now() }, roomSecret);
   const safeKey = btoa(unescape(encodeURIComponent(myName))).replace(/[^a-zA-Z0-9]/g, "");
   fetch(FB_BASE + roomHash + "/peers/" + safeKey + ".json", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc)
@@ -251,7 +338,7 @@ async function connectTethered() {
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
 
   allMessages = []; memberMap = {}; unreadMap = {};
-  await publishPresence();
+  await publishPresence(); await loadRoomPushCfg();
   await syncRoom(true);
   if (pollTimer) clearInterval(pollTimer);
   if (pingTimer) clearInterval(pingTimer);
