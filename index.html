@@ -21,7 +21,7 @@
   .chat-list { flex: 1; overflow-y: auto; }
   .chat-item { padding: 12px 14px; border-bottom: 1px solid #334155; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: 0.15s; }
   .chat-item:hover, .chat-item.active { background: #2563eb; }
-  .badge-cnt { background: #22c55e; color: #052e16; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; }
+  .badge-cnt { background: #22c55e; color: #052e16; font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 12px; min-width: 22px; text-align: center; box-shadow: 0 0 8px rgba(34,197,94,0.6); }
   .main { flex: 1; display: flex; flex-direction: column; background: #0b1120; min-width: 0; }
   .main-top { padding: 10px 12px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -398,7 +398,7 @@ function renderSidebar() {
     const badge = u ? '<span class="badge-cnt">' + u + '</span>' : '';
     div.innerHTML = '<div><div style="font-weight:700;font-size:15px;">' + it.label + '</div><div style="font-size:11px;color:#cbd5e1;">' + it.sub + '</div></div>' + badge;
     div.onclick = function() {
-      activeTarget = it.id; unreadMap[it.id] = 0;
+      activeTarget = it.id; unreadMap[it.id] = 0; markChatRead(it.id);
       document.getElementById("chatTitle").textContent = it.label;
       document.getElementById("sidebarPanel").classList.add("hidden-mob");
       renderSidebar(); renderMessages();
@@ -526,7 +526,7 @@ async function syncRoom(initial) {
       changed = true;
 
       const isForMe = dec.to === "ALL" || dec.to === myName || dec.sender === myName;
-      if (!initial && dec.sender !== myName && isForMe) {
+      const msgTs = parseInt(dec.id.split("_")[0], 10) || 0; const cKey = dec.to === "ALL" ? "ALL" : dec.sender; if (dec.sender !== myName && isForMe && (!initial || msgTs > (lastReadMap[cKey] || 0))) {
         const chatKey = dec.to === "ALL" ? "ALL" : dec.sender;
         if (activeTarget !== chatKey) unreadMap[chatKey] = (unreadMap[chatKey] || 0) + 1;
         notifyIncoming(dec.sender, dec.text || (dec.kind === "voice" ? "Голосовое сообщение" : "Вложение"));
