@@ -85,7 +85,7 @@
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#d97706;" onclick="ringTarget()">🔔 Позвать</button>
-        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
+        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button><button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="openPushSetup()" id="btnPushCfg">⚙ Push</button>
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#991b1b;" onclick="wipeCloud()">🧹</button>
       </div>
     </div>
@@ -490,6 +490,168 @@ async function wipeCloud() {
   const ts = Date.now(); lastWipe = ts; allMessages = []; renderMessages();
   await fetch(FB_BASE + roomHash + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wipeTs: ts }) });
 }
+</script>
+<div id="pushModal" style="display:none;position:fixed;inset:0;background:rgba(9,13,22,0.88);z-index:250;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#1e293b;border:2px solid #38bdf8;border-radius:18px;padding:20px;max-width:420px;width:100%;">
+    <h3 style="margin:0 0 8px;color:#38bdf8;">🔔 Системные Push-уведомления</h3>
+    <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Вставьте ваши App ID и REST API Key из OneSignal один раз — они автоматически заработают во всех комнатах.</p>
+    <input type="text" id="osAppId" placeholder="OneSignal App ID" style="width:100%;margin-bottom:10px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;">
+    <input type="password" id="osRestKey" placeholder="OneSignal REST API Key" style="width:100%;margin-bottom:14px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;">
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="icon-btn" onclick="document.getElementById('pushModal').style.display='none'">Закрыть</button>
+      <button class="icon-btn" style="background:#16a34a;" onclick="savePushConfig()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var OS_SDK_URL = "https://" + "https://onesignal.com";
+  var OS_API_URL = "https://" + "https://onesignal.com";
+  var SITE_LINK = "https://" + "trepet07186-eng.github.io/tethered/";
+  var pushCfg = JSON.parse(localStorage.getItem("teth_os_global") || '{"appId":"","restKey":""}');
+  var mySubId = "", osBooted = false;
+
+  var sTag = document.createElement("script");
+  sTag.src = OS_SDK_URL;
+  sTag.defer = true;
+  document.head.appendChild(sTag);
+
+  window.openPushSetup = function() {
+    document.getElementById("osAppId").value = pushCfg.appId || "";
+    document.getElementById("osRestKey").value = pushCfg.restKey || "";
+    document.getElementById("pushModal").style.display = "flex";
+  };
+
+  window.savePushConfig = async function() {
+    pushCfg.appId = document.getElementById("osAppId").value.trim();
+    pushCfg.restKey = document.getElementById("osRestKey").value.trim();
+    localStorage.setItem("teth_os_global", JSON.stringify(pushCfg));
+    document.getElementById("pushModal").style.display = "none";
+    if (pushCfg.appId && pushCfg.restKey) {
+      await fetch(FB_BASE + "_global_push.json", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(btoa(JSON.stringify(pushCfg)))
+      }).catch(function(){});
+      bootOneSignal();
+    }
+  };
+
+  async function fetchGlobalPushCfg() {
+    try {
+      var r = await fetch(FB_BASE + "_global_push.json?t=" + Date.now());
+      var raw = await r.json();
+      if (raw) {
+        var dec = JSON.parse(atob(raw));
+        if (dec && dec.appId && dec.restKey) {
+          pushCfg = dec;
+          localStorage.setItem("teth_os_global", JSON.stringify(pushCfg));
+        }
+      }
+    } catch (e) {}
+    if (pushCfg.appId) bootOneSignal();
+  }
+
+  function updatePushIndicator() {
+    var btn = document.getElementById("btnPushCfg");
+    if (!btn) return;
+    if (mySubId) {
+      btn.textContent = "🔔 Push: ВКЛ";
+      btn.style.background = "#15803d";
+    } else if (pushCfg.appId) {
+      btn.textContent = "⏳ Push...";
+      btn.style.background = "#b45309";
+    }
+  }
+
+  function saveMySubIdToRoom() {
+    if (!mySubId || !roomHash || !myName) return;
+    var safeKey = btoa(unescape(encodeURIComponent(myName))).replace(/[^a-zA-Z0-9]/g, "");
+    fetch(FB_BASE + roomHash + "/push_ids/" + safeKey + ".json", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: myName, pid: mySubId, ts: Date.now() })
+    }).catch(function(){});
+  }
+
+  function bootOneSignal() {
+    if (!pushCfg.appId) return;
+    updatePushIndicator();
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function(OneSignal) {
+      if (!osBooted) {
+        osBooted = true;
+        await OneSignal.init({
+          appId: pushCfg.appId,
+          serviceWorkerPath: "/tethered/sw.js",
+          serviceWorkerParam: { scope: "/tethered/" },
+          notifyButton: { enable: false }
+        });
+        OneSignal.User.PushSubscription.addEventListener("change", function(ev) {
+          mySubId = (ev.current && ev.current.id) ? ev.current.id : (OneSignal.User.PushSubscription.id || "");
+          updatePushIndicator();
+          saveMySubIdToRoom();
+        });
+      }
+      try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
+      try { await OneSignal.User.PushSubscription.optIn(); } catch (e) {}
+
+      var checks = 0;
+      var tmr = setInterval(function() {
+        checks++;
+        var id = OneSignal.User.PushSubscription.id || "";
+        if (id) {
+          mySubId = id;
+          updatePushIndicator();
+          saveMySubIdToRoom();
+        }
+        if (mySubId || checks > 20) clearInterval(tmr);
+      }, 1500);
+    });
+  }
+
+  async function dispatchPushNotification(targetName, previewText) {
+    if (!pushCfg.appId || !pushCfg.restKey || !roomHash) return;
+    try {
+      var r = await fetch(FB_BASE + roomHash + "/push_ids.json?t=" + Date.now());
+      var map = await r.json();
+      if (!map) return;
+      var targets = [];
+      Object.keys(map).forEach(function(k) {
+        var entry = map[k];
+        if (!entry || !entry.pid || entry.name === myName) return;
+        if (targetName === "ALL" || entry.name === targetName) targets.push(entry.pid);
+      });
+      if (!targets.length) return;
+      var title = targetName === "ALL" ? ("Tethered: Общая комната") : ("Tethered: Лично от " + myName);
+      var body = targetName === "ALL" ? (myName + ": " + previewText) : previewText;
+      await fetch(OS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Key " + pushCfg.restKey },
+        body: JSON.stringify({
+          app_id: pushCfg.appId,
+          include_subscription_ids: targets,
+          headings: { en: title, ru: title },
+          contents: { en: body, ru: body },
+          url: SITE_LINK
+        })
+      });
+    } catch (e) {}
+  }
+
+  // Перехватываем отправку любого пакета и входа в комнату, не меняя исходный код
+  var origPush = window.pushPacket;
+  window.pushPacket = async function(payload) {
+    await origPush(payload);
+    var preview = payload.text || (payload.kind === "voice" ? "Голосовое сообщение" : "Новое вложение");
+    dispatchPushNotification(payload.to, preview);
+  };
+
+  var origPublish = window.publishPresence;
+  window.publishPresence = async function() {
+    await origPublish();
+    saveMySubIdToRoom();
+  };
+
+  fetchGlobalPushCfg();
+})();
 </script>
 </body>
 </html>
