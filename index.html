@@ -100,7 +100,7 @@
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#d97706;" onclick="ringTarget()" title="Отправить мгновенный звуковой вызов на телефон">🔔 Позвать</button>
-        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="openPushSetup()" title="Настроить системные Push">⚙ Push</button><button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
+        <button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="openPushSetup()" id="btnPushCfg" title="Настроить системные Push">⚙ Push</button><button class="icon-btn" style="font-size:12px;padding:6px 9px;" onclick="toggleNotify()" id="btnNotif">🔊</button>
         <button class="icon-btn" style="font-size:12px;padding:6px 9px;background:#991b1b;" onclick="wipeCloud()">🧹</button>
       </div>
     </div>
@@ -251,23 +251,51 @@ async function loadRoomPushCfg() {
   initOneSignalPush();
 }
 
+let osInitialized = false;
 async function initOneSignalPush() {
   if (!pushCfg.appId || !window.OneSignalDeferred) return;
   window.OneSignalDeferred.push(async function(OneSignal) {
-    await OneSignal.init({
-      appId: pushCfg.appId,
-      serviceWorkerPath: "/tethered/sw.js",
-      serviceWorkerParam: { scope: "/tethered/" },
-      notifyButton: { enable: false }
-    });
-    await OneSignal.Notifications.requestPermission();
-    myPlayerId = OneSignal.User.PushSubscription.id || "";
-    if (myPlayerId) publishPresence();
-    OneSignal.User.PushSubscription.addEventListener("change", function(ev) {
-      myPlayerId = ev.current.id || "";
-      publishPresence();
-    });
+    if (!osInitialized) {
+      osInitialized = true;
+      await OneSignal.init({
+        appId: pushCfg.appId,
+        serviceWorkerPath: "/tethered/sw.js",
+        serviceWorkerParam: { scope: "/tethered/" },
+        notifyButton: { enable: false }
+      });
+      OneSignal.User.PushSubscription.addEventListener("change", function(ev) {
+        myPlayerId = (ev.current && ev.current.id) ? ev.current.id : (OneSignal.User.PushSubscription.id || "");
+        updatePushBtnUI();
+        if (myPlayerId) { updatePushBtnUI(); publishPresence(); }
+      });
+    }
+    try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
+    try { await OneSignal.User.PushSubscription.optIn(); } catch (e) {}
+
+    let tries = 0;
+    const waitSub = setInterval(function() {
+      tries++;
+      const subId = OneSignal.User.PushSubscription.id || "";
+      if (subId && subId !== myPlayerId) {
+        myPlayerId = subId;
+        updatePushBtnUI();
+        publishPresence();
+      }
+      if (myPlayerId || tries > 15) clearInterval(waitSub);
+    }, 2000);
   });
+}
+
+function updatePushBtnUI() {
+  const b = document.getElementById("btnPushCfg");
+  if (!b) return;
+  if (myPlayerId) {
+    b.textContent = "🔔 Push: ВКЛ";
+    b.style.background = "#15803d";
+  } else {
+    b.textContent = "⚙ Push";
+    b.style.background = "#334155";
+  }
 }
 
 async function sendWebPush(targetIds, title, text) {
