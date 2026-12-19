@@ -998,5 +998,48 @@ async function wipeCloud() {
   };
 })();
 </script>
+<script>
+(function() {
+  var card = document.querySelector(".login-card");
+  if (!card) return;
+  var inpName = document.getElementById("inName");
+  var titleInp = document.getElementById("inRoomName");
+  var inpSec = document.getElementById("inSecret");
+  var mainBtn = card.querySelector(".btn-main");
+  var rmBox = card.querySelector(".rm-box");
+
+  // 1. Понятные подписи и подсказки
+  inpName.placeholder = "Ваше имя (например: Дед, Мама)";
+  if (titleInp) {
+    titleInp.placeholder = "Название НОВОЙ комнаты (например: Семья)";
+    titleInp.value = "";
+  }
+  inpSec.placeholder = "Секретный код новой комнаты";
+  inpSec.value = "";
+  if (mainBtn) mainBtn.textContent = "➕ Создать / подключить комнату";
+
+  // 2. Переносим список уже имеющихся комнат НАВЕРХ (сразу под полем имени),
+  // а блок создания новой комнаты отделяем понятным заголовком снизу
+  if (rmBox && titleInp) {
+    rmBox.style.borderTop = "none";
+    rmBox.style.marginTop = "4px";
+    rmBox.style.marginBottom = "14px";
+    card.insertBefore(rmBox, titleInp);
+
+    var sep = document.createElement("div");
+    sep.style.cssText = "border-top:1px solid #334155;padding-top:12px;margin-top:4px;margin-bottom:8px;font-size:12px;color:#facc15;font-weight:700;text-align:left;";
+    sep.textContent = "➕ Или создайте / подключите новую комнату:";
+    card.insertBefore(sep, titleInp);
+  }
+
+  // 3. При возврате в меню комнат очищаем поля новой комнаты, чтобы не было путаницы
+  var origLogout = window.logoutTethered;
+  window.logoutTethered = function() {
+    if (titleInp) titleInp.value = "";
+    inpSec.value = "";
+    origLogout();
+  };
+})();
+</script>
 </body>
 </html>
