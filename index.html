@@ -77,7 +77,7 @@
   <div class="sidebar" id="sidebarPanel">
     <div class="side-top">
       <span style="font-weight:800;color:#38bdf8;">🔗 Контакты</span>
-      <button class="icon-btn" style="font-size:12px;padding:6px 10px;" onclick="logoutTethered()">Выйти</button>
+      <button class="icon-btn" style="font-size:12px;padding:6px 10px;" onclick="logoutTethered()">📂 Комнаты</button>
     </div>
     <div class="chat-list" id="chatList"></div>
   </div>
@@ -727,7 +727,7 @@ async function wipeCloud() {
         ex.title = t;
       }
       localStorage.setItem("teth_rooms_v3", JSON.stringify(rooms));
-      drawRooms();
+      drawRooms(); var sideTitle = document.querySelector(".side-top span"); if (sideTitle && t) sideTitle.textContent = "🏠 " + t;
     }
     await origConnect();
   };
@@ -745,13 +745,13 @@ async function wipeCloud() {
       rooms = rooms.filter(function(x) { return x.secret !== roomSecret; });
       localStorage.setItem("teth_rooms_v3", JSON.stringify(rooms));
       localStorage.removeItem("teth_last_sec_v3");
-      drawRooms();
+      drawRooms(); var sideTitle = document.querySelector(".side-top span"); if (sideTitle && t) sideTitle.textContent = "🏠 " + t;
       window.logoutTethered();
     };
     sideTop.appendChild(leaveBtn);
   }
 
-  drawRooms();
+  drawRooms(); var sideTitle = document.querySelector(".side-top span"); if (sideTitle && t) sideTitle.textContent = "🏠 " + t;
   var lastS = localStorage.getItem("teth_last_sec_v3");
   if (inpName.value.trim() && lastS) {
     var found = rooms.find(function(x) { return x.secret === lastS; });
