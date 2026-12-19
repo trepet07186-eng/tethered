@@ -58,6 +58,11 @@
     .main-top > div:last-child .icon-btn { flex: 1; text-align: center; padding: 7px 6px; font-size: 12px; }
     #netStatus { white-space: nowrap; }
   }
+  .ticks { font-size: 12px; font-weight: 900; color: #38bdf8; margin-left: 6px; letter-spacing: -2px; }
+  .sys-toast { align-self: center; background: rgba(30,41,59,0.92); border: 1px solid #475569; color: #fde047; font-size: 12px; padding: 6px 12px; border-radius: 14px; margin: 4px 0; text-align: center; transition: opacity 0.6s; }
+  .img-viewer { position: fixed; inset: 0; background: rgba(5,8,15,0.94); z-index: 300; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 14px; }
+  .img-viewer img { max-width: 96vw; max-height: 82vh; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
+  .img-viewer-bar { margin-top: 12px; display: flex; gap: 12px; }
 </style>
 </head>
 <body>
@@ -288,7 +293,7 @@ function renderMessages() {
 
     let mediaHtml = "";
     if (m.kind === "voice") mediaHtml = '<audio controls src="' + m.dataUrl + '" style="max-width:230px;height:36px;margin-top:6px;"></audio>';
-    else if (m.kind === "image") mediaHtml = '<div class="b-media"><img src="' + m.dataUrl + '" onclick="window.open(this.src)"></div>';
+    else if (m.kind === "image") mediaHtml = '<div class="b-media"><img src="' + m.dataUrl + '" onclick="openImgViewer(this.src)"></div>';
     else if (m.kind === "video") mediaHtml = '<div class="b-media"><video controls src="' + m.dataUrl + '"></video></div>';
     else if (m.kind === "file") mediaHtml = '<div style="margin-top:6px;"><a href="' + m.dataUrl + '" download="' + (m.fileName || 'file') + '" style="color:#fde047;font-weight:700;">📎 Скачать: ' + m.fileName + '</a></div>';
 
@@ -664,6 +669,11 @@ async function wipeCloud() {
   .rm-box { margin-top: 12px; text-align: left; border-top: 1px solid #334155; padding-top: 10px; }
   .rm-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
   .rm-item:hover { border-color: #38bdf8; }
+  .ticks { font-size: 12px; font-weight: 900; color: #38bdf8; margin-left: 6px; letter-spacing: -2px; }
+  .sys-toast { align-self: center; background: rgba(30,41,59,0.92); border: 1px solid #475569; color: #fde047; font-size: 12px; padding: 6px 12px; border-radius: 14px; margin: 4px 0; text-align: center; transition: opacity 0.6s; }
+  .img-viewer { position: fixed; inset: 0; background: rgba(5,8,15,0.94); z-index: 300; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 14px; }
+  .img-viewer img { max-width: 96vw; max-height: 82vh; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
+  .img-viewer-bar { margin-top: 12px; display: flex; gap: 12px; }
 </style>
 <script>
 (function() {
@@ -761,6 +771,182 @@ async function wipeCloud() {
       setTimeout(function() { window.connectTethered(); }, 250);
     }
   }
+})();
+</script>
+<div class="img-viewer" id="imgViewer" onclick="if(event.target===this) closeImgViewer()">
+  <img id="imgViewerSrc" src="">
+  <div class="img-viewer-bar">
+    <a id="imgViewerDl" href="" download="photo.jpg" class="icon-btn" style="text-decoration:none;background:#2563eb;">⬇ Скачать фото</a>
+    <button class="icon-btn" style="background:#dc2626;" onclick="closeImgViewer()">✕ Закрыть</button>
+  </div>
+</div>
+<script>
+(function() {
+  window.openImgViewer = function(src) {
+    document.getElementById("imgViewerSrc").src = src;
+    document.getElementById("imgViewerDl").href = src;
+    document.getElementById("imgViewer").style.display = "flex";
+  };
+  window.closeImgViewer = function() {
+    document.getElementById("imgViewer").style.display = "none";
+  };
+
+  var peerReadTs = {};
+  var lastTrimNoticeKey = "";
+
+  function showAutoTrimToast(oldestRemainingTs) {
+    if (!oldestRemainingTs) return;
+    var key = roomHash + "_" + oldestRemainingTs;
+    if (lastTrimNoticeKey === key) return;
+    lastTrimNoticeKey = key;
+
+    var d = new Date(oldestRemainingTs);
+    var dtStr = String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + " " +
+                String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+
+    var box = document.getElementById("msgBox");
+    if (!box) return;
+    var toast = document.createElement("div");
+    toast.className = "sys-toast";
+    toast.textContent = "🧹 Сообщения до " + dtStr + " удалены в целях экономии места на сервере";
+    box.insertBefore(toast, box.firstChild);
+    setTimeout(function() {
+      toast.style.opacity = "0";
+      setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 650);
+    }, 5500);
+  }
+
+  // Публикуем отметку о прочтении текущего открытого чата
+  var origMarkRead = window.markChatRead;
+  window.markChatRead = function(chatKey) {
+    origMarkRead(chatKey);
+    if (!roomHash || !myName) return;
+    var sk = btoa(unescape(encodeURIComponent(myName))).replace(/[^a-zA-Z0-9]/g, "");
+    var payload = { reader: myName, target: chatKey, ts: Date.now() };
+    CryptoVault.encrypt(payload, roomSecret).then(function(enc) {
+      fetch(FB_BASE + roomHash + "/reads/" + sk + "_" + encodeURIComponent(chatKey) + ".json", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc)
+      }).catch(function(){});
+    });
+  };
+
+  // Добавляем синие галочки (✓ доставлено / ✓✓ прочитано) на исходящие сообщения
+  var origRenderMsgs = window.renderMessages;
+  window.renderMessages = function() {
+    origRenderMsgs();
+    var box = document.getElementById("msgBox");
+    if (!box) return;
+    var filtered = allMessages.filter(function(m) {
+      if (activeTarget === "ALL") return m.to === "ALL";
+      return (m.sender === myName && m.to === activeTarget) || (m.sender === activeTarget && m.to === myName);
+    });
+    var bubbles = box.querySelectorAll(".bubble");
+    filtered.forEach(function(m, idx) {
+      if (m.sender !== myName || !bubbles[idx]) return;
+      var msgTs = parseInt(String(m.id).split("_").shift(), 10) || 0;
+      var isRead = false;
+      if (m.to === "ALL") {
+        Object.keys(peerReadTs).forEach(function(k) {
+          if (k.endsWith("_ALL") && !k.startsWith(myName + "_") && peerReadTs[k] >= msgTs) isRead = true;
+        });
+      } else {
+        var rKey = m.to + "_" + myName;
+        if ((peerReadTs[rKey] || 0) >= msgTs) isRead = true;
+      }
+      var head = bubbles[idx].querySelector(".b-head span:last-child");
+      if (head && !head.querySelector(".ticks")) {
+        var sp = document.createElement("span");
+        sp.className = "ticks";
+        sp.textContent = isRead ? "✓✓" : "✓";
+        sp.title = isRead ? "Прочитано" : "Доставлено на сервер";
+        head.appendChild(sp);
+      }
+    });
+  };
+
+  // Перехватываем синхронизацию: читаем статусы прочтения и проверяем автоочистку истории
+  var origSync = window.syncRoom;
+  window.syncRoom = async function(initial) {
+    await origSync(initial);
+    if (!roomHash) return;
+    try {
+      var r = await fetch(FB_BASE + roomHash + "/reads.json?t=" + Date.now());
+      var rData = await r.json();
+      var updated = false;
+      if (rData) {
+        for (var k of Object.keys(rData)) {
+          var dec = await CryptoVault.decrypt(rData[k], roomSecret);
+          if (dec && dec.reader && dec.target) {
+            var mapK = dec.reader + "_" + dec.target;
+            if ((peerReadTs[mapK] || 0) < dec.ts) {
+              peerReadTs[mapK] = dec.ts;
+              updated = true;
+            }
+          }
+        }
+      }
+      if (updated) window.renderMessages();
+
+      // Если в комнате достигнут потолок хранения (MAX_MSGS) — показываем исчезающую плашку
+      if (allMessages.length >= MAX_MSGS) {
+        var firstTs = parseInt(String(allMessages[0].id).split("_").shift(), 10) || 0;
+        showAutoTrimToast(firstTs);
+      }
+    } catch (e) {}
+  };
+
+  // Улучшенная отправка файлов с точной диагностикой причины отказа
+  window.handleFilePick = async function(input) {
+    var f = input.files.item(0);
+    input.value = "";
+    if (!f || !roomHash) return;
+
+    var sizeMb = (f.size / (1024 * 1024)).toFixed(2);
+    if (!f.type.startsWith("image/") && f.size > 4.5 * 1024 * 1024) {
+      return alert("Не удалось отправить файл «" + f.name + "».\nПричина: размер файла (" + sizeMb + " МБ) превышает допустимый лимит 4.5 МБ для облачного канала.");
+    }
+
+    try {
+      if (f.type.startsWith("image/")) {
+        var img = new Image();
+        img.onerror = function() {
+          alert("Не удалось обработать изображение «" + f.name + "».\nПричина: повреждённый или неподдерживаемый формат картинки.");
+        };
+        img.onload = async function() {
+          try {
+            var c = document.createElement("canvas");
+            var scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+            c.width = img.width * scale;
+            c.height = img.height * scale;
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            var dataUrl = c.toDataURL("image/jpeg", 0.78);
+            await pushPacket({ kind: "image", sender: myName, to: activeTarget, text: "", dataUrl: dataUrl });
+            syncRoom(false);
+          } catch (err) {
+            alert("Ошибка при отправке фото: " + (err.message || "нет связи с облаком"));
+          }
+        };
+        img.src = URL.createObjectURL(f);
+      } else {
+        var r = new FileReader();
+        r.onerror = function() {
+          alert("Не удалось прочитать файл «" + f.name + "» с устройства.");
+        };
+        r.onload = async function() {
+          try {
+            var kind = f.type.startsWith("video/") ? "video" : "file";
+            await pushPacket({ kind: kind, sender: myName, to: activeTarget, text: "", fileName: f.name, dataUrl: r.result });
+            syncRoom(false);
+          } catch (err) {
+            alert("Не удалось загрузить файл на сервер.\nПричина: " + (err.message || "превышен объём пакета или обрыв сети"));
+          }
+        };
+        r.readAsDataURL(f);
+      }
+    } catch (e) {
+      alert("Сбой отправки вложения: " + (e.message || e));
+    }
+  };
 })();
 </script>
 </body>
