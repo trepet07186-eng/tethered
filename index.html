@@ -949,5 +949,54 @@ async function wipeCloud() {
   };
 })();
 </script>
+<script>
+(function() {
+  // 1. Если имя и последняя комната уже есть — сразу прячем окно входа без ожидания
+  var savedName = localStorage.getItem("teth_profile_v3") || "";
+  var savedSec = localStorage.getItem("teth_last_sec_v3") || "";
+  var savedRooms = JSON.parse(localStorage.getItem("teth_rooms_v3") || "[]");
+  var lastRoom = savedRooms.find(function(x) { return x.secret === savedSec; });
+
+  if (savedName && lastRoom) {
+    var ls = document.getElementById("loginScreen");
+    if (ls) ls.style.display = "none";
+  }
+
+  // 2. Запоминаем открытый диалог (общая комната или конкретный собеседник)
+  var origSwitch = window.switchChat;
+  window.switchChat = function(targetId, labelText) {
+    origSwitch(targetId, labelText);
+    if (roomSecret) {
+      localStorage.setItem("teth_last_chat_" + roomSecret, JSON.stringify({ id: targetId, label: labelText }));
+    }
+    try { history.pushState({ view: "chat" }, ""); } catch (e) {}
+  };
+
+  // 3. Обрабатываем системную кнопку «Назад» на телефоне: возвращаем в список контактов вместо закрытия приложения
+  window.addEventListener("popstate", function() {
+    var sb = document.getElementById("sidebarPanel");
+    if (sb && sb.classList.contains("hidden-mob")) {
+      window.openSidebarMob();
+      try { history.pushState({ view: "list" }, ""); } catch (e) {}
+    }
+  });
+
+  // 4. После входа в комнату автоматически открываем именно того собеседника, на котором остановились
+  var origConnect = window.connectTethered;
+  window.connectTethered = async function() {
+    await origConnect();
+    try { history.replaceState({ view: "list" }, ""); } catch (e) {}
+    var rawChat = localStorage.getItem("teth_last_chat_" + roomSecret);
+    if (rawChat) {
+      var ch = JSON.parse(rawChat);
+      if (ch && ch.id && ch.id !== "ALL") {
+        setTimeout(function() {
+          window.switchChat(ch.id, ch.label || ("👤 " + ch.id));
+        }, 400);
+      }
+    }
+  };
+})();
+</script>
 </body>
 </html>
