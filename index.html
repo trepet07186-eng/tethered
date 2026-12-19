@@ -660,5 +660,108 @@ async function wipeCloud() {
   fetchGlobalPushCfg();
 })();
 </script>
+<style>
+  .rm-box { margin-top: 12px; text-align: left; border-top: 1px solid #334155; padding-top: 10px; }
+  .rm-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .rm-item:hover { border-color: #38bdf8; }
+</style>
+<script>
+(function() {
+  var card = document.querySelector(".login-card");
+  if (!card) return;
+  var inpName = document.getElementById("inName");
+  var inpSec = document.getElementById("inSecret");
+
+  var titleInp = document.createElement("input");
+  titleInp.id = "inRoomName";
+  titleInp.placeholder = "Название комнаты (например: Семья)";
+  card.insertBefore(titleInp, inpSec);
+
+  var box = document.createElement("div");
+  box.className = "rm-box";
+  card.appendChild(box);
+
+  var rooms = JSON.parse(localStorage.getItem("teth_rooms_v3") || "[]");
+  inpName.value = localStorage.getItem("teth_profile_v3") || inpName.value;
+
+  function drawRooms() {
+    box.innerHTML = "";
+    if (!rooms.length) return;
+    var h = document.createElement("div");
+    h.style.cssText = "font-size:12px;color:#4ade80;font-weight:700;margin-bottom:6px;";
+    h.textContent = "📂 Сохранённые комнаты (нажмите для входа):";
+    box.appendChild(h);
+
+    rooms.forEach(function(r) {
+      var row = document.createElement("div");
+      row.className = "rm-item";
+      var t = document.createElement("span");
+      t.style.cssText = "font-weight:700;font-size:14px;";
+      t.textContent = "🏠 " + r.title;
+      var go = document.createElement("span");
+      go.style.cssText = "color:#38bdf8;font-size:12px;font-weight:800;";
+      go.textContent = "Войти ▶";
+      row.appendChild(t); row.appendChild(go);
+      row.onclick = function() {
+        if (!inpName.value.trim()) return alert("Введите ваше имя!");
+        titleInp.value = r.title;
+        inpSec.value = r.secret;
+        window.connectTethered();
+      };
+      box.appendChild(row);
+    });
+  }
+
+  var origConnect = window.connectTethered;
+  window.connectTethered = async function() {
+    var n = inpName.value.trim();
+    var s = inpSec.value.trim();
+    var t = titleInp.value.trim() || "Семейная комната";
+    if (n && s) {
+      localStorage.setItem("teth_profile_v3", n);
+      localStorage.setItem("teth_last_sec_v3", s);
+      var ex = rooms.find(function(x) { return x.secret === s; });
+      if (!ex && rooms.length < 10) {
+        rooms.push({ title: t, secret: s });
+      } else if (ex && titleInp.value.trim()) {
+        ex.title = t;
+      }
+      localStorage.setItem("teth_rooms_v3", JSON.stringify(rooms));
+      drawRooms();
+    }
+    await origConnect();
+  };
+
+  var sideTop = document.querySelector(".side-top");
+  if (sideTop) {
+    var leaveBtn = document.createElement("button");
+    leaveBtn.className = "icon-btn";
+    leaveBtn.style.cssText = "font-size:11px;padding:6px 8px;background:#7f1d1d;";
+    leaveBtn.textContent = "🚪 Покинуть";
+    leaveBtn.onclick = async function() {
+      if (!roomHash || !confirm("Удалить себя из этой комнаты и убрать её из списка?")) return;
+      var sk = btoa(unescape(encodeURIComponent(myName))).replace(/[^a-zA-Z0-9]/g, "");
+      await fetch(FB_BASE + roomHash + "/peers/" + sk + ".json", { method: "DELETE" }).catch(function(){});
+      rooms = rooms.filter(function(x) { return x.secret !== roomSecret; });
+      localStorage.setItem("teth_rooms_v3", JSON.stringify(rooms));
+      localStorage.removeItem("teth_last_sec_v3");
+      drawRooms();
+      window.logoutTethered();
+    };
+    sideTop.appendChild(leaveBtn);
+  }
+
+  drawRooms();
+  var lastS = localStorage.getItem("teth_last_sec_v3");
+  if (inpName.value.trim() && lastS) {
+    var found = rooms.find(function(x) { return x.secret === lastS; });
+    if (found) {
+      titleInp.value = found.title;
+      inpSec.value = found.secret;
+      setTimeout(function() { window.connectTethered(); }, 250);
+    }
+  }
+})();
+</script>
 </body>
 </html>
